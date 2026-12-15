@@ -16,11 +16,11 @@ canvas{display:block}
 #msg{position:fixed;top:64px;width:100%;text-align:center;font-size:24px;font-weight:900;text-shadow:2px 2px 0 #000;z-index:3}
 </style></head><body>
 <div id="menu"><h1>⚔️ AVENTURA<br>DE SANTIAGO</h1>
-<p>Explora el bosque ultra realista 🌲, junta 10 monedas 🪙,<br>derrota monstruos y vence al Jefe Dragón 🐉</p>
+<p>Explora el bosque ultra realista 🌲, junta 10 monedas 🪙,<br>explora tranquilo, nada te ataca 🌲</p>
 <button id="play">▶ ¡A JUGAR!</button><p>👑 Creador: Santiago</p></div>
 <div id="hud">❤️❤️❤️ 🪙 0/10</div><div id="msg"></div>
 <div id="joy"><div id="stick"></div></div>
-<button class="btn" id="atk">⚔️</button><button class="btn" id="jump">⬆️</button>
+<button class="btn" id="atk">⚔️</button><button class="btn" id="jump">⬆️</button><button class="btn" id="run" style="right:118px;bottom:20px;background:#fb8c00">🏃</button><button class="btn" id="crouch" style="right:118px;bottom:110px;background:#6d4c41">⬇️</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0xbfe3c8,25,95);
@@ -113,6 +113,91 @@ function foe(x,z,boss){const g=new THREE.Group();const s=boss?2.2:1;
  g.position.set(x,0,z);scene.add(g);
  foes.push({g,hp:boss?12:3,boss:!!boss,hit:0});return g}
 foe(15,-10);foe(-18,8);foe(28,18);foe(-30,-18);foe(0,-42,true);
+
+// 🌲 TODO: mapa gigante, animales, serpientes, troncos, luna y estrellas
+let camYaw=0,camPitch=.55,running=false,crouching=false,dayT=.35;
+const moon=new THREE.Mesh(new THREE.SphereGeometry(6,20,20),new THREE.MeshBasicMaterial({color:0xf5f5f5}));
+moon.position.set(-90,85,-140);scene.add(moon);
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(8,20,20),new THREE.MeshBasicMaterial({color:0xffeb3b}));
+scene.add(sunBall);
+{const pos=[];for(let i=0;i<900;i++){const a=Math.random()*6.28,e=Math.random()*1.2+.15,r=260;
+ pos.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}
+ const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:0xffffff,size:1.6,transparent:true,opacity:0}));
+ stars.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));scene.add(stars);window._stars=stars}
+// textura de corteza y hojas en canvas
+function barkTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ x.fillStyle='#5d4037';x.fillRect(0,0,128,128);
+ for(let i=0;i<500;i++){x.fillStyle=['#4e342e','#6d4c41','#795548','#3e2723'][i%4];
+  x.fillRect(Math.random()*128,Math.random()*128,3,10+Math.random()*22)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+function leafTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ x.fillStyle='#2e7d32';x.fillRect(0,0,128,128);
+ for(let i=0;i<900;i++){x.fillStyle=['#1b5e20','#388e3c','#43a047','#66bb6a','#a5d6a7'][i%5];
+  x.beginPath();x.ellipse(Math.random()*128,Math.random()*128,4,2,Math.random()*3,0,7);x.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const barkMat=new THREE.MeshLambertMaterial({map:barkTex()});
+const leafMat=new THREE.MeshLambertMaterial({map:leafTex()});
+for(let i=0;i<260;i++){const a=Math.random()*6.28,r=14+Math.random()*150,x=Math.cos(a)*r,z=Math.sin(a)*r-30;
+ if(Math.abs(x)<5&&z<30)continue;
+ const h=8+Math.random()*10;
+ const tr=new THREE.Mesh(new THREE.CylinderGeometry(.3,.55,h,8),barkMat);
+ tr.position.set(x,h/2,z);tr.castShadow=true;scene.add(tr);
+ for(let j=0;j<4;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(3-j*.5,5.5,9),leafMat);
+  c.position.set(x,h-1+j*2.4,z);c.castShadow=true;scene.add(c)}}
+// troncos caídos
+for(let i=0;i<26;i++){const a=Math.random()*6.28,r=10+Math.random()*90;
+ const log=new THREE.Mesh(new THREE.CylinderGeometry(.55,.65,7+Math.random()*5,9),barkMat);
+ log.rotation.z=Math.PI/2;log.rotation.y=Math.random()*3;
+ log.position.set(Math.cos(a)*r,.55,Math.sin(a)*r-20);log.castShadow=true;scene.add(log)}
+// ríos extra que reflejan el sol
+for(const [x,z,rot] of [[-45,-40,.9],[55,-70,-.6],[0,-150,0]]){
+ const rv=new THREE.Mesh(new THREE.PlaneGeometry(12,190),
+  new THREE.MeshPhongMaterial({color:0x29b6f6,shininess:300,specular:0xffffff,transparent:true,opacity:.9}));
+ rv.rotation.x=-Math.PI/2;rv.rotation.z=rot;rv.position.set(x,.07,z);scene.add(rv)}
+// animales tranquilos
+const animals=[];
+function animal(kind,x,z){const g=new THREE.Group();
+ const col={conejo:0xffffff,ciervo:0x8d6e63,zorro:0xef6c00,oso:0x5d4037,pato:0xffeb3b}[kind];
+ const s=kind==='oso'?1.5:kind==='ciervo'?1.25:.7;
+ const b=new THREE.Mesh(new THREE.BoxGeometry(1.3*s,.8*s,.7*s),new THREE.MeshLambertMaterial({color:col}));
+ b.position.y=.75*s;b.castShadow=true;g.add(b);
+ const h=new THREE.Mesh(new THREE.BoxGeometry(.55*s,.55*s,.55*s),new THREE.MeshLambertMaterial({color:col}));
+ h.position.set(.85*s,1.15*s,0);g.add(h);
+ if(kind==='conejo')for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.BoxGeometry(.14,.7,.14),new THREE.MeshLambertMaterial({color:0xf8bbd0}));e.position.set(.85*s,1.8*s,sx*.16);g.add(e)}
+ if(kind==='ciervo')for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1),new THREE.MeshLambertMaterial({color:0xd7ccc8}));e.position.set(.85*s,1.9*s,sx*.25);e.rotation.z=sx*.5;g.add(e)}
+ for(const [lx,lz] of [[-.45,-.22],[.45,-.22],[-.45,.22],[.45,.22]]){
+  const l=new THREE.Mesh(new THREE.BoxGeometry(.2*s,.7*s,.2*s),new THREE.MeshLambertMaterial({color:col}));
+  l.position.set(lx*s,.35*s,lz*s);g.add(l)}
+ g.position.set(x,0,z);scene.add(g);
+ animals.push({g,kind,dir:Math.random()*6.28,t:Math.random()*4});}
+for(let i=0;i<8;i++)animal('conejo',(Math.random()-.5)*90,10-Math.random()*80);
+for(let i=0;i<6;i++)animal('ciervo',(Math.random()-.5)*120,-Math.random()*100);
+for(let i=0;i<5;i++)animal('zorro',(Math.random()-.5)*100,-Math.random()*80);
+for(let i=0;i<3;i++)animal('oso',(Math.random()-.5)*130,-40-Math.random()*70);
+for(let i=0;i<8;i++)animal('pato',(Math.random()-.5)*40,-60-Math.random()*25);
+// serpientes que se mueven ondulando (no atacan)
+const snakes=[];
+for(let i=0;i<7;i++){const g=new THREE.Group();const segs=[];
+ for(let j=0;j<9;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(.26-j*.015,8,8),
+  new THREE.MeshLambertMaterial({color:j%2?0x2e7d32:0x66bb6a}));
+  m.position.set(-j*.42,.25,0);g.add(m);segs.push(m)}
+ g.position.set((Math.random()-.5)*80,0,-Math.random()*70);scene.add(g);
+ snakes.push({g,segs,dir:Math.random()*6.28,ph:Math.random()*6})}
+// cámara que se mueve arrastrando
+let camId=null,camLX=0,camLY=0;
+ren.domElement.addEventListener('touchstart',e=>{const t=e.changedTouches[0];camId=t.identifier;camLX=t.clientX;camLY=t.clientY},{passive:true});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier!==camId)continue;
+ camYaw-=(t.clientX-camLX)*.008;camPitch=Math.max(.12,Math.min(1.25,camPitch+(t.clientY-camLY)*.006));
+ camLX=t.clientX;camLY=t.clientY}},{passive:true});
+addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===camId)camId=null});
+let mouseDown=false;
+ren.domElement.addEventListener('mousedown',e=>{mouseDown=true;camLX=e.clientX;camLY=e.clientY});
+addEventListener('mousemove',e=>{if(!mouseDown)return;camYaw-=(e.clientX-camLX)*.008;camPitch=Math.max(.12,Math.min(1.25,camPitch+(e.clientY-camLY)*.006));camLX=e.clientX;camLY=e.clientY});
+addEventListener('mouseup',()=>mouseDown=false);
+document.getElementById('run').onclick=()=>{running=!running;msg(running?'🏃 ¡Corriendo!':'🚶 Caminando')};
+document.getElementById('crouch').onclick=()=>{crouching=!crouching;hero.scale.y=crouching?.62:1;msg(crouching?'⬇️ Agachado':'🧍 De pie')};
+// nada ataca: quitar monstruos
+for(const f of foes){scene.remove(f.g);f.hp=0}
 let playing=false,hp=3,got=0,vy=0,py=0,atkT=0,walk=0,face=3.14;
 const joy={x:0,y:0};let joyId=null;
 const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');
@@ -132,7 +217,7 @@ document.getElementById('atk').onclick=()=>{atkT=.35;
    else msg((f.boss?'🐉 Jefe':'👾 Monstruo')+' ❤️'.repeat(Math.max(0,Math.ceil(f.hp/3))))}}};
 function msg(t){const m=document.getElementById('msg');m.textContent=t;setTimeout(()=>{if(m.textContent===t)m.textContent=''},2600)}
 function hud(){document.getElementById('hud').textContent='❤️'.repeat(Math.max(0,hp))+' 🪙 '+got+'/10'}
-document.getElementById('play').onclick=()=>{document.getElementById('menu').style.display='none';playing=true;msg('🪙 Junta las 10 monedas y vence al Jefe 🐉')};
+document.getElementById('play').onclick=()=>{document.getElementById('menu').style.display='none';playing=true;msg('🌲 Explora tranquilo: nada te ataca. Arrastra para mover la cámara 📷')};
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(playing){
@@ -140,9 +225,9 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(keys.a)mx-=1;if(keys.d)mx+=1;if(keys.w)mz-=1;if(keys.s)mz+=1;
   const d=Math.hypot(mx,mz);
   if(d>.15){mx/=Math.max(1,d);mz/=Math.max(1,d);
-   hero.position.x+=mx*9*dt;hero.position.z+=mz*9*dt;face=Math.atan2(mx,mz);walk+=dt*11}
+   const sp=(running?17:crouching?4:9);const wx=mx*Math.cos(camYaw)-mz*Math.sin(camYaw),wz=mx*Math.sin(camYaw)+mz*Math.cos(camYaw);hero.position.x+=wx*sp*dt;hero.position.z+=wz*sp*dt;face=Math.atan2(wx,wz);walk+=dt*(running?17:11)}
   const rr=Math.hypot(hero.position.x,hero.position.z);
-  if(rr>56){hero.position.x*=56/rr;hero.position.z*=56/rr}
+  if(rr>185){hero.position.x*=185/rr;hero.position.z*=185/rr}
   hero.rotation.y=face;
   vy-=22*dt;py=Math.max(0,py+vy*dt);if(py===0)vy=0;hero.position.y=py;
   const sw=d>.15?Math.sin(walk)*.8:0;
@@ -158,8 +243,26 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
    else if(dist<1.9){f.hit=1;hp--;hud();msg('💔 ¡Te pegaron! ❤️'.repeat(Math.max(0,hp)));
     if(hp<=0){hp=3;hero.position.set(0,0,20);hud();msg('🌅 ¡Otra vez! Apareciste en la playa')}}}
  }
- cam.position.set(hero.position.x,hero.position.y+11,hero.position.z+15);
- cam.lookAt(hero.position.x,hero.position.y+1.5,hero.position.z);
+ const cd=15;
+ cam.position.set(hero.position.x+Math.sin(camYaw)*Math.cos(camPitch)*cd,
+   hero.position.y+2+Math.sin(camPitch)*cd,
+   hero.position.z+Math.cos(camYaw)*Math.cos(camPitch)*cd);
+ cam.lookAt(hero.position.x,hero.position.y+1.8,hero.position.z);
+ dayT=(dayT+dt/240)%1;
+ const sa=dayT*Math.PI*2-Math.PI/2,sd=Math.sin(sa);
+ sunBall.position.set(hero.position.x+Math.cos(sa)*220,Math.max(-30,sd*190),hero.position.z-120);
+ moon.position.set(hero.position.x-Math.cos(sa)*220,Math.max(-30,-sd*190),hero.position.z-140);
+ sun.intensity=Math.max(.08,sd);sun.position.copy(sunBall.position);
+ scene.background.setHSL(.58,.65,Math.max(.04,.28+sd*.38));
+ scene.fog.color.copy(scene.background);
+ if(window._stars)window._stars.material.opacity=Math.max(0,-sd);
+ for(const a of animals){a.t-=dt;if(a.t<0){a.t=2+Math.random()*4;a.dir=Math.random()*6.28}
+  a.g.position.x+=Math.sin(a.dir)*dt*1.6;a.g.position.z+=Math.cos(a.dir)*dt*1.6;
+  a.g.rotation.y=a.dir-Math.PI/2;a.g.position.y=Math.abs(Math.sin(now/240+a.dir))*.12}
+ for(const sn of snakes){sn.ph+=dt*7;sn.g.position.x+=Math.sin(sn.dir)*dt*2.2;sn.g.position.z+=Math.cos(sn.dir)*dt*2.2;
+  sn.g.rotation.y=sn.dir-Math.PI/2;
+  sn.segs.forEach((m,j)=>{m.position.z=Math.sin(sn.ph-j*.8)*.35})}
+ if(motes)motes.rotation.y+=dt*.02;
  ren.render(scene,cam)}
 requestAnimationFrame(loop);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
